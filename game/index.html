@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beyond the Horizon · Yut's Studio</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="world" aria-label="Beyond the Horizon 3D valley"></canvas><div id="vignette"></div>
+<div id="error" hidden>This game needs WebGL. Open this file in a desktop browser with graphics acceleration.</div>
+<div id="menu" class="screen">
+ <header><span class="brand"><i class="brandmark"></i> YUT'S STUDIO</span><button class="lang" aria-label="Switch language">简体中文</button></header>
+ <main class="titlepanel"><div class="small gold rule" data-en="A FIELD EXPEDITION" data-zh="山野考察">A FIELD EXPEDITION</div>
+ <h1>Beyond the<br><em>Horizon</em></h1>
+ <p class="synopsis" data-en="Three silent shrines. One broken passage. Follow the fragments of light across the valley and wake the ancient gate." data-zh="三座沉寂的圣所，一道断裂的通途。循着散落的微光，穿过山谷，唤醒远古之门。"></p>
+ <button id="begin" class="primary"></button><button id="instructions" class="subtle"></button></main>
+ <footer><span class="monoline" data-en="THE ORIEL VALLEY" data-zh="奥里尔山谷"></span><span class="coordinates">34° 18′ N &nbsp; / &nbsp; 87° 42′ E</span></footer>
+</div>
+<section id="hud" hidden>
+ <div class="compass"><span id="bearing"></span><b>◆</b></div>
+ <div class="quest"><div class="small gold" id="area"></div><h2 id="objective"></h2><p id="task"></p><div id="seals"></div></div>
+ <div id="worldmark"><span>◇</span><small></small></div>
+ <div id="notice" role="status"></div><div id="interact" hidden></div>
+ <div class="location"><div class="small gold" data-en="ORIEL VALLEY" data-zh="奥里尔山谷"></div><strong id="region"></strong></div>
+ <button id="mapbutton" class="minibox" aria-label="Open field map"><canvas id="mini" width="180" height="180"></canvas><span><kbd>M</kbd> <span data-en="FIELD MAP" data-zh="山谷地图"></span></span></button>
+ <div class="keyrow"><span><kbd>WASD</kbd> <i data-en="Move" data-zh="移动"></i></span><span><kbd>⇧</kbd> <i data-en="Sprint" data-zh="奔跑"></i></span><span><kbd>Space</kbd> <i data-en="Jump" data-zh="跳跃"></i></span><span><kbd>Esc</kbd> <i data-en="Pause" data-zh="暂停"></i></span></div>
+</section>
+<div id="modal" class="screen overlay" hidden><article><div class="small gold" id="modalKicker"></div><h2 id="modalTitle"></h2><div id="modalBody"></div><div id="actions"></div></article></div>
+<div id="atlas" class="screen overlay" hidden><article><div class="mapheading"><div><div class="small gold" data-en="EXPEDITION ATLAS" data-zh="考察地图集"></div><h2 data-en="Oriel Valley" data-zh="奥里尔山谷"></h2></div><button id="closemap" aria-label="Close map">×</button></div><canvas id="bigmap" width="620" height="500"></canvas><div class="legend" id="legend"></div></article></div>
+<script src="render.js"></script><script src="valley.js"></script><script src="atlas.js"></script><script src="expedition.js"></script>
+</body></html>
