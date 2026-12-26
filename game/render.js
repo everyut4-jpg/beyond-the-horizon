@@ -21,7 +21,7 @@ function shaderProgram(vertex,fragment) {
 const cameraGLSL=`
 uniform vec3 eye,right,up,forward;
 uniform vec2 lens;
-uniform float time;
+uniform float time,awakened;
 `;
 const sky=shaderProgram(`
 attribute vec2 point; varying vec2 uv;
@@ -45,12 +45,18 @@ void main(){
  vec2 p=d.xz/max(.06,h)*vec2(2.,6.)+vec2(time*.018,0.);
  float cloud=noise(p)*.62+noise(p*2.1)*.26+noise(p*5.)*.12;
  color=mix(color,vec3(1.,.89,.74),smoothstep(.54,.76,cloud)*smoothstep(.015,.13,h)*.55);
+ float twilight=.5-.5*cos(time*.026);
+ color=mix(color,color*vec3(.83,.87,1.02)+vec3(.035,.006,.045),twilight*.72);
+ float stream=.30+.13*sin(d.x*5.+d.z*2.+time*.06);
+ float aurora=exp(-abs(d.y-stream)*30.)*(.6+.4*sin(d.x*18.+time*.13));
+ color+=vec3(.045,.21,.16)*aurora*awakened;
  gl_FragColor=vec4(color,1.);
 }`);
 const scene=shaderProgram(`
 attribute vec3 pos,norm,tint;
 attribute float motion;
 varying vec3 color,worldPos;
+varying vec2 localXY;
 varying float distanceToEye,material;
 uniform vec3 offset;
 uniform vec2 rotation;
@@ -65,24 +71,46 @@ void main(){
  gl_Position=vec4(dot(v,right)*lens.x,dot(v,up)*lens.y,z*1.0004-.20,z);
  vec3 n=rotateY(norm);
  float lighting=.81+.26*dot(n,normalize(vec3(-.55+.12*sin(time*.06),.87,-.40)));
- color=tint*(motion<0.?1.13:lighting);
- worldPos=p;distanceToEye=length(v);material=motion;
+ color=tint*(motion<0.?1.16+.065*sin(time*2.):lighting);
+ color*=mix(vec3(1.),vec3(.93,.91,1.02),.5-.5*cos(time*.026));
+ localXY=pos.xy;worldPos=p;distanceToEye=length(v);material=motion;
 }`,`
 precision highp float;
 varying vec3 color,worldPos;
+varying vec2 localXY;
 varying float distanceToEye,material;
 uniform float time;
+uniform sampler2D shadowMap;
+float grain(vec2 p){return fract(sin(dot(floor(p),vec2(12.71,73.39)))*13702.84);}
 void main(){
  vec3 c=color;
- if(material>1.9&&material<2.1){
- float w=sin(worldPos.z*2.8+time+sin(worldPos.x*.7))*sin(worldPos.x*1.6+worldPos.z*.4);
- c+=vec3(.19,.24,.17)*smoothstep(.85,1.,w);
+ if(material< -1.5){
+   float angle=atan(localXY.y,localXY.x);
+   float radial=length(localXY);
+   float ribbon=sin(radial*2.3-angle*3.+time*1.4+sin(angle*5.+time*.7));
+   c=mix(vec3(.12,.27,.37),vec3(.43,.94,.84),smoothstep(.22,.98,ribbon)*.76);
+   c+=vec3(.35,.23,.11)*exp(-radial*.56);
  }
- float fog=1.-exp(-pow(distanceToEye*.0062,1.6));
+ if(material>3.9&&material<4.1){
+   float shadow=texture2D(shadowMap,clamp(worldPos.xz/164.+.5,.001,.999)).r;
+   c*=mix(vec3(.58,.68,.70),vec3(1.),shadow);
+   c+=.017*(grain(worldPos.xz*8.)-.5);
+ }
+ if(material>1.9&&material<2.1){
+ vec2 p=worldPos.xz;
+ float bend=sin(p.x*.37+p.y*.18+time*.36)+.36*sin(p.x*.73-time*.41);
+ float line=sin(p.y*4.3+bend*2.8+time*.90);
+ float patch=sin(p.x*1.7+p.y*.31+time*.60)*sin(p.x*.28-p.y*.55);
+ float sparkle=smoothstep(.67,.97,line)*smoothstep(.16,.88,patch);
+ c=mix(c,vec3(.85,.90,.70),sparkle*.78);
+ c+=.026*sin(p.y*1.7+bend);
+ }
+ if(material>2.5&&material<3.5&&distanceToEye<3.)discard;
+ float fog=1.-exp(-pow(distanceToEye*.0058,1.60));
  gl_FragColor=vec4(mix(c,vec3(.84,.79,.68),min(.93,fog)),1.);
 }`);
 const programs=[sky,scene];
-const uniforms=programs.map(p=>Object.fromEntries(['eye','right','up','forward','lens','time','offset','rotation'].map(n=>[n,gl.getUniformLocation(p,n)])));
+const uniforms=programs.map(p=>Object.fromEntries(['eye','right','up','forward','lens','time','awakened','offset','rotation'].map(n=>[n,gl.getUniformLocation(p,n)])));
 const quad=gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 const skyPoint=gl.getAttribLocation(sky,'point');
@@ -118,8 +146,9 @@ class Geometry {
   }
   upload(){const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.data),gl.STATIC_DRAW);return {buffer,count:this.data.length/10};}
 }
-function beginFrame(eye,yaw,pitch,t){
-  const ratio=Math.min(devicePixelRatio,1.4,1600/innerWidth);
+let renderScale=1;
+function beginFrame(eye,yaw,pitch,t,resonance){
+  const ratio=Math.min(devicePixelRatio,1.4,1600/innerWidth)*renderScale;
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio);
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -127,7 +156,7 @@ function beginFrame(eye,yaw,pitch,t){
   for(let i=0;i<2;i++){
     gl.useProgram(programs[i]);const u=uniforms[i];
     gl.uniform3fv(u.eye,eye);gl.uniform3f(u.right,cy,0,-sy);gl.uniform3f(u.forward,sy*cp,sp,cy*cp);gl.uniform3f(u.up,-sy*sp,cp,-cy*sp);
-    gl.uniform2f(u.lens,1.62*h/w,1.62);gl.uniform1f(u.time,t);
+    gl.uniform2f(u.lens,1.62*h/w,1.62);gl.uniform1f(u.time,t);gl.uniform1f(u.awakened,resonance);
     if(i===0){
       gl.disable(gl.DEPTH_TEST);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(skyPoint);
       gl.vertexAttribPointer(skyPoint,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyPoint);
